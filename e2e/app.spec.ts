@@ -40,7 +40,7 @@ async function shot(page: Page, project: string, name: string) {
   await page.screenshot({ path: `e2e/screenshots/${project}/${name}.png`, fullPage: true });
 }
 
-test.describe('Zeno Flow web', () => {
+test.describe('Zuno Flow web', () => {
   test('login: tela e entrada com credenciais válidas', async ({ page }, info) => {
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
@@ -83,7 +83,7 @@ test.describe('Zeno Flow web', () => {
   test('onboarding: boas-vindas, pular persiste, checklist e rever tutorial', async ({ page }, info) => {
     await login(page);
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: /Bem-vindo ao Zeno Flow/ })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: /Bem-vindo ao Zuno Flow/ })).toBeVisible();
     await expect(dialog.getByText('PASSO 1 DE 4')).toBeVisible();
     await dialog.getByRole('button', { name: 'Avançar' }).click();
     await expect(dialog.getByText('PASSO 2 DE 4')).toBeVisible();
