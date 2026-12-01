@@ -97,6 +97,23 @@ describe('WhatsAppSessionManager reconnection', () => {
     expect(h.makeSocket).not.toHaveBeenCalled();
   });
 
+  it('ignores a late close from an old socket instead of dropping the current session (conflict: replaced loop)', async () => {
+    const { manager, emit, reconnectDelays } = build();
+    await manager.connect('ch1');
+    emit(0, failure(515, 'Stream Errored (restart required)'));
+    await vi.waitFor(() => expect(reconnectDelays()).toHaveLength(1));
+    await manager.connect('ch1');
+    const current = manager.getSocket('ch1');
+
+    // The old socket reports another close after the new session exists (e.g. 440 replaced).
+    emit(0, failure(440, 'Stream Errored (conflict)'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(manager.getSocket('ch1')).toBe(current);
+    expect(reconnectDelays()).toHaveLength(1);
+    await manager.connect('ch1');
+    expect(h.makeSocket).toHaveBeenCalledTimes(2);
+  });
+
   it('does not start sessions while the runtime shuts down', async () => {
     const { manager } = build();
     await manager.onModuleDestroy();

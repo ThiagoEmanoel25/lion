@@ -123,7 +123,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
       this.sessions.set(channelId, { socket, lease, renewTimer, manualClose: false });
 
       socket.ev.on('creds.update', saveCreds);
-      socket.ev.on('connection.update', update => { this.safely(channelId, 'connection.update', () => this.onConnectionUpdate(channelId, update)); });
+      socket.ev.on('connection.update', update => { this.safely(channelId, 'connection.update', () => this.onConnectionUpdate(channelId, update, socket)); });
       socket.ev.on('messages.upsert', event => { this.safely(channelId, 'messages.upsert', () => this.onMessages(channelId, event)); });
       socket.ev.on('messages.update', updates => { this.safely(channelId, 'messages.update', () => this.onMessageUpdates(channelId, updates)); });
 
@@ -211,7 +211,15 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     }
   }
 
-  private async onConnectionUpdate(channelId: string, update: BaileysEventMap['connection.update']) {
+  private async onConnectionUpdate(channelId: string, update: BaileysEventMap['connection.update'], from?: WASocket) {
+    // Evento de um socket que já não é a sessão atual do canal: ignorar. Antes, o "close" atrasado de um socket
+    // velho derrubava a sessão nova (sem encerrá-la e liberando o lock); a próxima conexão abria outra com as
+    // mesmas credenciais e o WhatsApp respondia 440 "conflict: replaced", em ciclo.
+    const current = this.sessions.get(channelId)?.socket;
+    if (from && current !== from) {
+      if (update.connection === 'close') this.logger.info({ channelId, ...closeReason(update.lastDisconnect?.error) }, 'ignoring close from a stale socket');
+      return;
+    }
     if (update.qr) await this.setState(channelId, { status: 'QR_REQUIRED', qr: update.qr });
     if (update.connection === 'open') {
       this.openedAt.set(channelId, Date.now());
