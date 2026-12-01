@@ -95,7 +95,7 @@ Fonte: análise de lacunas de 2026-11-23, com os pontos principais conferidos no
 | F-08 | Alerta de canal desconectado (e-mail e banner) e cron do backup | BLOQUEIA | P/M | Simular queda: alerta enviado; timer ativo e `OK:` do dia no log |
 | F-09 | E2E com número real: 24h de conexão, reconexão forçada, mídia nos dois sentidos | BLOQUEIA | M | Relatório com taxas medidas e prints |
 | F-10 | E2E completo da jornada: cadastro, conectar canal, publicar fluxo, atender | BLOQUEIA | M | Playwright verde em desktop e mobile, com prints |
-| F-11 | Landing Zuno Flow (marca, preço, CTA para o signup), domínio e TLS | BLOQUEIA | M | Prints da landing e `curl -I` com headers |
+| F-11 | Landing Zeno Flow (marca, preço, CTA para o signup); domínio e TLS já feitos (www.zeno-flow.net, 2026-12-01) | BLOQUEIA | M | Prints da landing e `curl -I` com headers |
 | F-12 | Notificações na inbox (título da aba, som) e ErrorBoundary | IMPORTANTE | M | Teste de componente e print |
 | F-13 | Anexo de mídia na inbox; retrieval vetorial; UI por papel; exportar contatos/conversas em CSV; ajuda e tutoriais; Sentry; página de status | IMPORTANTE | M cada | Definir a prova ao quebrar em tasks |
 | F-14 | Meta Cloud API oficial (templates, janela de 24h), Meta Ads, busca global | DEPOIS | G | n/a |
@@ -114,6 +114,7 @@ Ordem sugerida para o piloto: F-02, F-04, F-05, F-08, F-09, F-10, F-11 (F-01, F-
 - Piloto, primeira leva (2026-11-23): desbloquear o piloto com aceitar convite, script do operador, redefinição de senha pelo operador e perfil. Termos de uso e aceite no cadastro ficam para quando houver texto jurídico.
 
 - VPS (2026-11-24): sem domínio, HTTPS pelo nome `<ip-com-hifens>.sslip.io` + Let's Encrypt; acesso por chave SSH nova `~/.ssh/zuno_vps` (criada com autorização); código chega por commit + push no GitHub e deploy pelo CI; repositório fica PÚBLICO por enquanto (a VPS clona sem credencial; gitleaks: 9 achados, todos falsos positivos de teste/placeholder); Postgres e Redis em Docker na própria VPS, presos a 127.0.0.1.
+- Domínio e marca (2026-12-01): o app responde em https://www.zeno-flow.net (DNS na Cloudflare, registros A sem proxy para a VPS; zeno-flow.net redireciona para o www; Let's Encrypt com renovação automática e reload do nginx). O sslip.io segue ativo. A marca exibida passa a ser Zeno Flow; identificadores técnicos com "zuno" (chaves de localStorage, banco, usuário e pastas da VPS) não mudam.
 
 ## Riscos aceitos
 

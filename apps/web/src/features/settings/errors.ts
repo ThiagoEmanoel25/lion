@@ -3,7 +3,7 @@ import {ApiError} from '../../shared/api/client';
 /** Mensagens em pt-BR por código de erro da API. Só os códigos que a interface precisa explicar melhor que o servidor. */
 const CODE_MESSAGES:Record<string,string>={
   INVALID_TIMEZONE:'Fuso horário inválido. Escolha um fuso da lista.',
-  USER_EXISTS:'Este e-mail já tem uma conta no Zuno Flow. Um e-mail pertence a uma única conta, por isso ele não pode ser convidado para este workspace. Convide outro e-mail.',
+  USER_EXISTS:'Este e-mail já tem uma conta no Zeno Flow. Um e-mail pertence a uma única conta, por isso ele não pode ser convidado para este workspace. Convide outro e-mail.',
   KANBAN_CARD_EXISTS:'Este contato já está neste quadro.',
   KANBAN_COLUMN_INVALID:'A coluna escolhida não pertence a este quadro.',
   KANBAN_BOARD_EXISTS:'Já existe um quadro com este nome.',

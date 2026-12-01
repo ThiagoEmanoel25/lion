@@ -62,7 +62,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
       const { state, saveCreds } = await this.authStore.load(channelId);
       const socket = makeWASocket({
         auth: state,
-        browser: Browsers.ubuntu('Zuno Flow'),
+        browser: Browsers.ubuntu('Zeno Flow'),
         logger: this.logger,
         printQRInTerminal: false,
         markOnlineOnConnect: false,
@@ -165,7 +165,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     let socket: WASocket | undefined;
     let timer: NodeJS.Timeout | undefined;
     try {
-      socket = makeWASocket({ auth: state, browser: Browsers.ubuntu('Zuno Flow'), logger: this.logger, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, getMessage: async () => undefined });
+      socket = makeWASocket({ auth: state, browser: Browsers.ubuntu('Zeno Flow'), logger: this.logger, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, getMessage: async () => undefined });
       const sock = socket;
       await new Promise<void>((resolve, reject) => {
         timer = setTimeout(() => reject(new Error('connect timeout')), 10_000);
