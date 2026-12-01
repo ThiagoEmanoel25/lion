@@ -5,6 +5,7 @@ export * from './conditions.js';
 import { EDGE_PORTS } from './ports.js';
 export * from './ports.js';
 export * from './integration.js';
+export * from './channel-alerts.js';
 
 export const RoleSchema = z.enum(['OWNER','ADMIN','SUPERVISOR','AGENT','VIEWER']);
 export type Role = z.infer<typeof RoleSchema>;
@@ -92,6 +93,7 @@ export const ImportReportSchema=z.object({
 });
 export const ImportNexoShareInput=z.object({code:z.string().trim().length(10).transform(value=>value.toUpperCase())});
 export const PlaybookFolderInput = z.object({name:z.string().trim().min(1).max(60)});
+export const RenamePlaybookInput = z.object({name:z.string().trim().min(3,'Use pelo menos 3 caracteres.').max(120)});
 export const MovePlaybookFolderInput = z.object({folderId:z.string().min(1).max(64).nullable()});
 export const ArchivePlaybookInput = z.object({confirmDetach:z.boolean().default(false)});
 export const PublishPlaybookInput = z.object({expectedVersion:z.number().int().positive(),testCaseIds:z.array(z.string()).default([])});

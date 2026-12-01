@@ -9,12 +9,12 @@
 .login-card>p{font-size:14px;color:var(--color-text-muted);margin:0 0 24px}
 .login-card form{display:grid;gap:16px}
 .login-card label{display:grid;gap:6px;font-size:13px;font-weight:500}
-.login-card input{border:1px solid var(--color-border-strong);border-radius:8px;padding:10px 12px;min-height:44px;font-size:14px;background:#fff;color:var(--color-text);outline:none}
+.login-card input{border:1px solid var(--color-border-strong);border-radius:8px;padding:10px 12px;min-height:44px;font-size:14px;background:var(--color-surface);color:var(--color-text);outline:none}
 .login-card input:focus,.login-card input:focus-visible{border-color:var(--color-brand);box-shadow:0 0 0 2px var(--color-brand-ring);outline:none}
 .login-card form button{border:0;border-radius:8px;background:var(--primary-bg);color:var(--color-accent-ink);min-height:44px;padding:10px 12px;font-size:14px;font-weight:600}
 .login-card form button:hover:not(:disabled){background:var(--primary-bg-hover)}
 .login-card form button:disabled{opacity:.6;cursor:default}
 .login-card form button:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
 .login-card>em{display:block;margin-top:16px;color:var(--color-text-muted);font-size:12px;font-style:normal;text-align:center}
-.form-error{background:var(--color-danger-bg);color:var(--color-danger);border:1px solid #fecdca;border-radius:8px;padding:10px 12px;font-size:13px}
+.form-error{background:var(--color-danger-bg);color:var(--color-danger);border:1px solid light-dark(#fecdca,#5b3532);border-radius:8px;padding:10px 12px;font-size:13px}
 @media(max-width:760px){.login-page{place-items:start center;padding-top:32px}.login-card{padding:24px}}

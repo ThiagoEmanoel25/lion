@@ -40,7 +40,7 @@
 .contacts-page .async-state{border:0;background:transparent;border-radius:0;padding:32px 16px}
 .contacts-page .async-state.loading{border:0}
 .contacts-page .async-state .async-icon{display:none}
-.contacts-page .async-state.error{background:var(--color-danger-bg);border:1px solid #f0c9c2;border-radius:8px}
+.contacts-page .async-state.error{background:var(--color-danger-bg);border:1px solid light-dark(#f0c9c2,#58413d);border-radius:8px}
 .contacts-page .async-state.error .async-icon{display:grid;width:auto;height:auto;background:none;color:var(--color-danger)}
 .contacts-page .async-state .async-action{border-radius:8px;font-size:14px}
 

@@ -18,7 +18,7 @@ test('lista de fluxos: resumo, pastas, filtros, busca e ordenação', async ({ p
   for (const name of [`Alfa ${tag}`, `Zeta ${tag}`]) {
     await page.goto('/playbooks');
     await page.getByRole('button', { name: 'Novo fluxo' }).first().click();
-    await page.getByLabel('Nome').fill(name);
+    await page.getByLabel('Nome', { exact: true }).fill(name);
     await page.getByRole('button', { name: 'Criar fluxo' }).click();
     await expect(page).toHaveURL(/\/editor/);
   }

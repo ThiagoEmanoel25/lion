@@ -5,6 +5,7 @@ import {ErrorState,LoadingState} from '../../shared/ui/AsyncState';
 import {uploadPlaybookAsset,usePlaybooks} from '../playbooks/api/queries';
 import {useDeleteGlobalVariable,useDeleteQuickReply,useGlobalVariables,useQuickReplies,useSaveGlobalVariable,useSaveQuickReply,useDeleteMetaPixel,useMetaPixels,useSaveMetaPixel,useAttachAutomation,useAudit,useConnectWhatsApp,useDeleteAiKey,useSaveAiKey,useWorkspaceAiKey,useBusinessHours,useChannels,useCreateInvite,useCreateWhatsAppSession,useDepartments,useDisconnectWhatsApp,useRemoveChannel,useInvites,useRevokeInvite,useSaveBusinessHours,useSaveDepartment,useUpdateMember,useUpdateWorkspace,useWhatsAppSession,useWorkspace} from './api/queries';
 import {DefaultFlowsPanel} from './DefaultFlowsPanel';
+import {ChannelAlertsPanel} from './ChannelAlertsPanel';
 import {RemoveNumberDialog,UNLINK_FAILED_HINT} from './RemoveNumberDialog';
 import {ApiError,api,apiBlob} from '../../shared/api/client';
 import {useToast} from '../../shared/ui/Toast';
@@ -15,8 +16,8 @@ import {Plus} from 'lucide-react';
 import '../../shared/ui/page-kit.css';
 import './settings.css';
 
-type Tab='channels'|'default-flows'|'quick-replies'|'global-variables'|'workspace'|'team'|'departments'|'hours'|'audit'|'ai'|'pixels';
-const tabs:[Tab,string][]=[['channels','Canais'],['default-flows','Fluxos padrão'],['quick-replies','Respostas rápidas'],['global-variables','Variáveis globais'],['workspace','Workspace'],['team','Equipe e acessos'],['departments','Filas e departamentos'],['hours','Horários'],['audit','Auditoria'],['ai','Inteligência artificial'],['pixels','Pixels do Facebook']];
+type Tab='channels'|'channel-alerts'|'default-flows'|'quick-replies'|'global-variables'|'workspace'|'team'|'departments'|'hours'|'audit'|'ai'|'pixels';
+const tabs:[Tab,string][]=[['channels','Canais'],['channel-alerts','Alertas de conexão'],['default-flows','Fluxos padrão'],['quick-replies','Respostas rápidas'],['global-variables','Variáveis globais'],['workspace','Workspace'],['team','Equipe e acessos'],['departments','Filas e departamentos'],['hours','Horários'],['audit','Auditoria'],['ai','Inteligência artificial'],['pixels','Pixels do Facebook']];
 
 export function SettingsPage({initialTab='channels'}:{initialTab?:Tab}){
   const connectionsPage=useLocation().pathname.startsWith('/connections');
@@ -28,7 +29,7 @@ export function SettingsPage({initialTab='channels'}:{initialTab?:Tab}){
       <section className="settings-body ui-section">
         {(connectionsPage||tab==='channels')&&<ChannelsPanel/>}
         {!connectionsPage&&<>
-          {tab==='default-flows'&&<DefaultFlowsPanel/>}{tab==='quick-replies'&&<QuickRepliesPanel/>}{tab==='global-variables'&&<GlobalVariablesPanel/>}{tab==='workspace'&&<WorkspacePanel/>}{tab==='team'&&<TeamPanel/>}{tab==='departments'&&<DepartmentsPanel/>}{tab==='hours'&&<HoursPanel/>}{tab==='audit'&&<AuditPanel/>}{tab==='ai'&&<AiKeyPanel/>}{tab==='pixels'&&<PixelsPanel/>}
+          {tab==='channel-alerts'&&<ChannelAlertsPanel/>}{tab==='default-flows'&&<DefaultFlowsPanel/>}{tab==='quick-replies'&&<QuickRepliesPanel/>}{tab==='global-variables'&&<GlobalVariablesPanel/>}{tab==='workspace'&&<WorkspacePanel/>}{tab==='team'&&<TeamPanel/>}{tab==='departments'&&<DepartmentsPanel/>}{tab==='hours'&&<HoursPanel/>}{tab==='audit'&&<AuditPanel/>}{tab==='ai'&&<AiKeyPanel/>}{tab==='pixels'&&<PixelsPanel/>}
         </>}
       </section>
     </div>

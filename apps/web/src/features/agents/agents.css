@@ -2,7 +2,7 @@
 .agent-provider{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 16px;margin:0 0 28px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);font-size:14px;line-height:1.5;color:var(--color-text-muted)}
 .agent-provider b{font-weight:600;color:var(--color-text);font-size:14px}
 .agent-provider .ui-status{font-size:14px}
-.agent-provider.warning{border-color:#ecd9a0;background:var(--color-warning-bg)}
+.agent-provider.warning{border-color:light-dark(#ecd9a0,#615941);background:var(--color-warning-bg)}
 .agent-provider a{color:var(--color-text);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .agents-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px;align-items:start}
 .agent-list h2{font:600 13px/1.3 var(--font-sans);color:var(--color-text-muted);margin:0 0 8px}

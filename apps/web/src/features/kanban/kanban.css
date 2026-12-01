@@ -59,9 +59,9 @@
 .kanban-page .async-state{border:0;background:transparent;border-radius:0;padding:32px 16px}
 .kanban-page .async-state.loading{border:0}
 .kanban-page .async-state .async-icon{display:none}
-.kanban-page .async-state.error{background:var(--color-danger-bg);border:1px solid #f0c9c2;border-radius:8px}
+.kanban-page .async-state.error{background:var(--color-danger-bg);border:1px solid light-dark(#f0c9c2,#58413d);border-radius:8px}
 .kanban-page .async-state.error .async-icon{display:grid;width:auto;height:auto;background:none;color:var(--color-danger)}
-.kanban-error{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;padding:8px 12px;background:var(--color-danger-bg);color:var(--color-danger);border:1px solid #f0c9c2;border-radius:8px;font-size:13px}
+.kanban-error{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;padding:8px 12px;background:var(--color-danger-bg);color:var(--color-danger);border:1px solid light-dark(#f0c9c2,#58413d);border-radius:8px;font-size:13px}
 .kanban-error button{border:0;padding:0 8px;background:transparent;color:inherit;font-size:18px}
 
 /* Modais: nunca estouram a largura da tela; rolagem interna e botões sempre visíveis */

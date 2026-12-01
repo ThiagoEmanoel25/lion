@@ -39,7 +39,7 @@ function build() {
   const authStore = { load: vi.fn(async () => ({ state: { creds: { registered: true } }, saveCreds: vi.fn() })), clear: vi.fn(async () => undefined) };
   const manager = new WhatsAppSessionManager(prisma as never, redis as never, authStore as never);
   const emit = (index: number, update: unknown) => sockets[index]!.ev.emit('connection.update', update);
-  const reconnectDelays = () => h.queueAdd.mock.calls.map(call => (call[2] as { delay: number }).delay);
+  const reconnectDelays = () => h.queueAdd.mock.calls.filter(call => call[0] === 'reconnect').map(call => (call[2] as { delay: number }).delay);
   return { manager, prisma, sockets, emit, reconnectDelays, setLockBusy: (value: boolean) => { lockBusy = value; } };
 }
 
@@ -112,6 +112,31 @@ describe('WhatsAppSessionManager reconnection', () => {
     expect(reconnectDelays()).toHaveLength(1);
     await manager.connect('ch1');
     expect(h.makeSocket).toHaveBeenCalledTimes(2);
+  });
+
+  it('schedules the 2-minute channel alert check once per incident and closes it when the channel is back', async () => {
+    const { manager, prisma, emit, reconnectDelays } = build();
+    let downSince: Date | null = null; let sentAt: Date | null = null;
+    prisma.channel.updateMany.mockImplementation((async ({ where, data }: { where: { alertDownSince?: Date | null }; data: { alertDownSince?: Date | null; alertDownSentAt?: Date | null } }) => {
+      if ('alertDownSince' in where && where.alertDownSince === null && downSince) return { count: 0 };
+      if ('alertDownSince' in data) downSince = data.alertDownSince ?? null;
+      if ('alertDownSentAt' in data) sentAt = data.alertDownSentAt ?? null;
+      return { count: 1 };
+    }) as never);
+    (prisma.channel as Record<string, unknown>).findUnique = vi.fn(async () => ({ alertDownSince: downSince, alertDownSentAt: sentAt }));
+    const alertCalls = () => h.queueAdd.mock.calls.filter(call => call[0] !== 'reconnect');
+    await manager.connect('ch1');
+    emit(0, failure(428, 'Connection Closed'));
+    await vi.waitFor(() => expect(reconnectDelays()).toHaveLength(1));
+    await manager.connect('ch1');
+    emit(1, failure(428, 'Connection Closed'));
+    await vi.waitFor(() => expect(reconnectDelays()).toHaveLength(2));
+    expect(alertCalls()).toHaveLength(1);
+    expect(alertCalls()[0]).toMatchObject(['check', { kind: 'check', channelId: 'ch1', status: 'DEGRADED', reason: { statusCode: 428 } }, { delay: 120_000 }]);
+    await manager.connect('ch1');
+    emit(2, { connection: 'open' });
+    await vi.waitFor(() => expect(downSince).toBeNull());
+    expect(alertCalls()).toHaveLength(1); // voltou sem aviso de queda: nada de "voltou"
   });
 
   it('does not start sessions while the runtime shuts down', async () => {

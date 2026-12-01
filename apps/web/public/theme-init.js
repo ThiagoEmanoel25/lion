@@ -1,0 +1,2 @@
+/* Aplica o tema salvo antes da primeira pintura (arquivo externo por causa da CSP script-src 'self'). Mesma regra de src/shared/theme.ts. */
+(function(){try{var p=localStorage.getItem('zuno.theme');var d=p==='dark'||(p!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.dataset.theme=d?'dark':'light';r.style.colorScheme=d?'dark':'light'}catch(e){}})();

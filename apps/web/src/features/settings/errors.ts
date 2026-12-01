@@ -21,7 +21,7 @@ export const FIELD_LABELS:Record<string,string>={
   name:'Nome',email:'E-mail',role:'Perfil',timezone:'Fuso horário',locale:'Idioma',days:'Horários',outsideMessage:'Mensagem fora do horário',
   description:'Descrição',color:'Cor',shortcut:'Atalho',body:'Mensagem',value:'Valor',pixelId:'ID do pixel',accessToken:'Token de acesso',
   apiKey:'Chave',model:'Modelo',objective:'Objetivo',systemPrompt:'Prompt de sistema',handoffMessage:'Mensagem de handoff',
-  channelId:'Conexão',playbookId:'Fluxo',startAt:'Início',dailyQuota:'Cota por dia',minIntervalSeconds:'Intervalo mínimo',maxIntervalSeconds:'Intervalo máximo',audience:'Público',contactId:'Contato',columnId:'Coluna',title:'Título',note:'Observação'
+  channelId:'Conexão',playbookId:'Fluxo',startAt:'Início',dailyQuota:'Cota por dia',minIntervalSeconds:'Intervalo mínimo',maxIntervalSeconds:'Intervalo máximo',audience:'Público',contactId:'Contato',columnId:'Coluna',title:'Título',note:'Observação',webhookUrl:'URL do webhook',whatsappPhone:'WhatsApp para avisar',whatsappChannelId:'Número que envia o aviso'
 };
 
 /** Traduz as mensagens padrão do zod; mensagens que já vêm em português passam intactas. */

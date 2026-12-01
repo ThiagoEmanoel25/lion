@@ -5,7 +5,10 @@ import {proto} from '@whiskeysockets/baileys';
 import pino from 'pino';
 import { PrismaService } from './infra/prisma.service.js';
 import { RedisService } from './infra/redis.service.js';
-import { QUEUES, type AutomationJob, type ConnectionJob, type OutboundJob,type ScheduledMessageJob } from './queues.js';
+import { QUEUES, type AutomationJob, type ChannelAlertJob, type ConnectionJob, type OutboundJob,type ScheduledMessageJob } from './queues.js';
+import { ChannelAlertProcessor } from './whatsapp/channel-alerts.js';
+import { FieldCipher } from './crypto/field-cipher.js';
+import { loadConfig } from './config.js';
 import { WhatsAppSessionManager } from './whatsapp/session-manager.service.js';
 import { outboundMessageId } from './whatsapp/message-id.js';
 import { AutomationEngineService } from './automation/automation-engine.service.js';
@@ -64,7 +67,13 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
       concurrency: 20
     });
     const scheduledWorker=new Worker<ScheduledMessageJob>(QUEUES.scheduledMessages,job=>dispatchScheduledMessage(this.prisma,job.data.scheduledMessageId),{connection:this.redis,concurrency:20});
-    this.workers.push(connectionWorker, outboundWorker, scheduledWorker,automationWorker);
+    // Aviso de chip caído: checagem atrasada (2 min), aviso de volta e entrega do webhook com retentativas.
+    const alertQueue = new Queue<ChannelAlertJob>(QUEUES.channelAlerts, { connection: this.redis });
+    this.queues.push(alertQueue);
+    const cipher = new FieldCipher(loadConfig().encryptionKey);
+    const alerts = new ChannelAlertProcessor(this.prisma, alertQueue, outboundQueue, value => cipher.decrypt(value), this.logger);
+    const alertWorker = new Worker<ChannelAlertJob>(QUEUES.channelAlerts, job => alerts.process(job), { connection: this.redis, concurrency: 5 });
+    this.workers.push(connectionWorker, outboundWorker, scheduledWorker,automationWorker,alertWorker);
     for (const worker of this.workers) worker.on('failed', (job, error) => this.logger.error({ jobId: job?.id, err: error }, 'job failed'));
 
     this.outboxTimer = setInterval(() => { void this.relayOutbox(outboundQueue, scheduledQueue,automationQueue); }, 1_000);

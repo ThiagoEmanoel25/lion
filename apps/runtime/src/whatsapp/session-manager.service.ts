@@ -16,7 +16,8 @@ import { Prisma } from '@prisma/client';
 import { loadConfig } from '../config.js';
 import { PrismaService } from '../infra/prisma.service.js';
 import { RedisService } from '../infra/redis.service.js';
-import { QUEUES, type ConnectionJob } from '../queues.js';
+import { QUEUES, type ChannelAlertJob, type ConnectionJob } from '../queues.js';
+import { channelCameBack, channelWentDown } from './channel-alerts.js';
 import { acquireLock, type LockLease } from './distributed-lock.js';
 import { AuthStateStore } from './auth-state.store.js';
 import { CLIENT_VERSION_REJECTED, closeReason, nextFailureCount, reconnectDelayMs, waVersionCache } from './reconnect-policy.js';
@@ -34,6 +35,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   private readonly sessions = new Map<string, LiveSession>();
   private readonly logger = pino({ level: loadConfig().logLevel, base: { service: 'nexo-runtime' }, timestamp: pino.stdTimeFunctions.isoTime, redact: { paths: ['*.password', '*.token', '*.apiKey', '*.accessToken', '*.creds', '*.keys'], censor: '[REDACTED]' } }).child({ module: 'whatsapp' });
   private readonly connectionQueue: Queue<ConnectionJob>;
+  private readonly alertQueue: Queue<ChannelAlertJob>;
   private readonly waVersion = waVersionCache(() => fetchLatestWaWebVersion({ timeout: 10_000 }));
   /** Falhas seguidas e início da conexão aberta, por canal: definem a espera da próxima reconexão. */
   private readonly failures = new Map<string, number>();
@@ -46,11 +48,17 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     @Inject(AuthStateStore) private readonly authStore: AuthStateStore
   ) {
     this.connectionQueue = new Queue(QUEUES.whatsappConnection, { connection: this.redis });
+    this.alertQueue = new Queue(QUEUES.channelAlerts, { connection: this.redis });
   }
 
   /** Handlers de evento do socket nunca podem gerar unhandledRejection. */
   private safely(channelId: string, event: string, run: () => Promise<void>) {
     void run().catch(error => this.logger.error({ channelId, event, err: error }, 'socket event handler failed'));
+  }
+
+  /** Aviso de chip caído nunca pode atrapalhar a reconexão. */
+  private async alertSafely(channelId: string, run: () => Promise<unknown>) {
+    try { await run(); } catch (error) { this.logger.warn({ channelId, err: error }, 'could not schedule channel alert'); }
   }
 
   getSocket(channelId: string): WASocket | undefined { return this.sessions.get(channelId)?.socket; }
@@ -230,6 +238,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
         data: { status: 'CONNECTED', ...(externalPhoneId ? { externalPhoneId } : {}) }
       });
       await this.setState(channelId, { status: 'CONNECTED', phoneJid: externalPhoneId });
+      await this.alertSafely(channelId, () => channelCameBack(this.prisma, this.alertQueue, channelId));
       return;
     }
     if (update.connection !== 'close') return;
@@ -253,12 +262,14 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
       await this.authStore.clear(channelId);
       await this.prisma.channel.update({ where: { id: channelId }, data: { status: 'DISCONNECTED', externalPhoneId: null } });
       await this.setState(channelId, { status: 'LOGGED_OUT' });
+      await this.alertSafely(channelId, () => channelWentDown(this.prisma, this.alertQueue, channelId, 'DISCONNECTED', closeReason(error)));
     } else if (!manualClose) {
       this.failures.set(channelId, failures);
       const delayMs = reconnectDelayMs(failures);
       this.logger.warn({ channelId, ...closeReason(error), failures, retryInMs: delayMs }, 'whatsapp connection closed; reconnecting');
       await this.prisma.channel.update({ where: { id: channelId }, data: { status: 'DEGRADED' } });
       await this.setState(channelId, { status: 'RECONNECTING' });
+      await this.alertSafely(channelId, () => channelWentDown(this.prisma, this.alertQueue, channelId, 'DEGRADED', closeReason(error)));
       await this.connectionQueue.add('reconnect', { channelId, action: 'reconnect' }, {
         jobId: `reconnect-${channelId}-${Date.now()}`,
         delay: delayMs,
@@ -425,5 +436,6 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
       await this.dropSession(channelId);
     }
     await this.connectionQueue.close();
+    await this.alertQueue.close();
   }
 }

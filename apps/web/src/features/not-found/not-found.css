@@ -3,6 +3,6 @@
 .not-found-code{margin:0;font:600 14px/1 var(--font-sans);color:var(--color-text-muted);padding:4px 8px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm)}
 .not-found h1{font:600 24px/1.25 var(--font-display);letter-spacing:-.01em;margin:8px 0 0}
 .not-found-box>p:not(.not-found-code){color:var(--color-text-muted);font-size:14px;line-height:1.55;margin:0 0 12px}
-.not-found-link{display:inline-flex;align-items:center;justify-content:center;min-height:var(--touch-target,44px);padding:0 18px;border-radius:var(--radius-sm);background:var(--color-brand);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
+.not-found-link{display:inline-flex;align-items:center;justify-content:center;min-height:var(--touch-target,44px);padding:0 18px;border-radius:var(--radius-sm);background:var(--color-brand);color:var(--color-on-brand);font-weight:600;font-size:14px;text-decoration:none}
 .not-found-link:hover{background:var(--color-brand-strong)}
 .not-found-link:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}

@@ -156,6 +156,7 @@ model Workspace {
   quickReplies            QuickReply[]
   globalVariables         GlobalVariable[]
   scheduledMessages       ScheduledMessage[]
+  channelAlertSettings    ChannelAlertSettings?
 }
 
 model ChannelFlowConfig {
@@ -191,21 +192,21 @@ model ChannelKeyword {
 }
 
 model User {
-  id                        String              @id @default(cuid())
-  email                     String              @unique
+  id                        String               @id @default(cuid())
+  email                     String               @unique
   name                      String
   passwordHash              String
-  isActive                  Boolean             @default(true)
+  isActive                  Boolean              @default(true)
   lastLoginAt               DateTime?
-  createdAt                 DateTime            @default(now())
-  updatedAt                 DateTime            @updatedAt
+  createdAt                 DateTime             @default(now())
+  updatedAt                 DateTime             @updatedAt
   memberships               Membership[]
   sessions                  Session[]
   passwordResetTokens       PasswordResetToken[]
-  assignedConversations     Conversation[]      @relation("ConversationAssignee")
-  ownedContacts             Contact[]           @relation("ContactOwner")
-  createdFlowImportSessions FlowImportSession[] @relation("FlowImportCreatedBy")
-  createdFlowShareCodes     FlowShareCode[]     @relation("FlowShareCreatedBy")
+  assignedConversations     Conversation[]       @relation("ConversationAssignee")
+  ownedContacts             Contact[]            @relation("ContactOwner")
+  createdFlowImportSessions FlowImportSession[]  @relation("FlowImportCreatedBy")
+  createdFlowShareCodes     FlowShareCode[]      @relation("FlowShareCreatedBy")
   broadcasts                Broadcast[]
 }
 
@@ -285,16 +286,16 @@ model DepartmentMember {
 }
 
 model Session {
-  id        String    @id @default(cuid())
-  userId    String
-  tokenHash String    @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
   // Cadeia de rotação de um login (null em sessões legadas = a própria sessão).
   familyId    String?
   workspaceId String?
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
   @@index([familyId])
@@ -313,6 +314,10 @@ model Channel {
   status                  ChannelStatus            @default(PENDING)
   lastInboundAt           DateTime?
   archivedAt              DateTime?
+  /// Início da queda atual (incidente do aviso de chip caído); null quando conectado.
+  alertDownSince          DateTime?
+  /// Quando o aviso de queda deste incidente saiu; o aviso de volta só sai se preenchido.
+  alertDownSentAt         DateTime?
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   workspace               Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -1074,4 +1079,18 @@ model MetaPixel {
   workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, name])
+}
+
+/// Aviso de chip caído: webhook assinado (HMAC) e WhatsApp opcional por canal reserva.
+model ChannelAlertSettings {
+  workspaceId       String    @id
+  enabled           Boolean   @default(false)
+  webhookUrl        String?
+  secretEncrypted   String
+  whatsappPhone     String?
+  whatsappChannelId String?
+  lastResult        Json?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }

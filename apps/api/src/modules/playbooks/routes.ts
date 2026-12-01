@@ -6,6 +6,7 @@ import {
   CreatePlaybookInput,
   ListExecutionsQuery,
   MovePlaybookFolderInput,
+  RenamePlaybookInput,
   PlaybookFolderInput,
   PublishPlaybookInput,
   SavePlaybookVersionInput,
@@ -117,6 +118,16 @@ export const playbookRoutes: FastifyPluginAsync = async app => {
     await app.prisma.playbookFolder.delete({ where: { id } }); // FK SetNull moves its flows to "Sem pasta".
     await audit(app.prisma, { workspaceId, actorId: userId, action: 'playbook_folder.deleted', targetType: 'PlaybookFolder', targetId: id });
     return reply.status(204).send();
+  });
+
+  app.patch('/v1/playbooks/:id/name', { preHandler: [app.requirePermission('playbook.write')] }, async request => {
+    const { id } = request.params as { id: string };
+    const { name } = RenamePlaybookInput.parse(request.body);
+    const { workspaceId, userId } = request.auth;
+    const renamed = await app.prisma.playbook.updateMany({ where: { id, workspaceId }, data: { name } });
+    if (!renamed.count) throw new DomainError('NOT_FOUND', 'Automação não encontrada.', 404);
+    await audit(app.prisma, { workspaceId, actorId: userId, action: 'playbook.renamed', targetType: 'Playbook', targetId: id, changes: { name } });
+    return { id, name };
   });
 
   app.patch('/v1/playbooks/:id/folder', { preHandler: [app.requirePermission('playbook.write')] }, async request => {

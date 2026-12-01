@@ -49,7 +49,7 @@ test('simulador: conversa de teste percorre o fluxo sem WhatsApp', async ({ page
   await login(page);
   await page.goto('/playbooks');
   await page.getByRole('button', { name: 'Novo fluxo' }).first().click();
-  await page.getByLabel('Nome').fill(`Teste do simulador ${info.project.name}-${Date.now()}`);
+  await page.getByLabel('Nome', { exact: true }).fill(`Teste do simulador ${info.project.name}-${Date.now()}`);
   await page.getByRole('button', { name: 'Criar fluxo' }).click();
   await expect(page).toHaveURL(/\/editor/);
   const id = page.url().match(/playbooks\/([^/]+)\/editor/)?.[1];

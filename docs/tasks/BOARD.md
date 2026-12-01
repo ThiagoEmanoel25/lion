@@ -67,6 +67,9 @@ Verificado por mim: 18 arquivos `*.flow.test.ts` em `apps/api/src/modules/*`; co
 | V-3 | Primeiro deploy e CI: commit + push, secrets do GitHub, workflow de deploy | V-2 | CI verde, deploy com health ok, rollback simulado | parcial: deploy feito pelo script na VPS (backup, migração, health ok, 2 deploys: b241813 e b903fa3); CI no GitHub NÃO testado (push dá 403; secrets sem prova); rollback não simulado na VPS |
 | V-4 | Criar o cliente piloto (operador) e conectar o número de WhatsApp | V-3 | login do dono pelo link, QR lido, mensagem recebida | pendente |
 | V-5 | Incidente 01/12 00:10 UTC: o WhatsApp passou a recusar (405) a versão de WhatsApp Web embutida no Baileys 6.7.24. Runtime usa a versão atual (cache 6 h, nova busca após 405), espaça reconexões (3 s → 5 min), registra o motivo da queda e retoma a sessão depois de deploy (lock ocupado vira retentativa) | nada | testes do runtime (backoff, versão, lock, shutdown); após deploy: canal CONNECTED e log sem loop | feita: 5183f3f no ar em 01/12 04:35 UTC; canal CONNECTED desde 04:35:12, lock renovado sem queda por 18 min, nenhum 405 depois; 7 mensagens offline não decifradas (6 de grupo, 1 individual com reenvio pedido) |
+| V-6 | Renomear fluxo no editor; clicar num ajuste da validação abre a edição do bloco | nada | E2E ui6 desktop+mobile com prints | feita |
+| V-7 | Tema escuro: tokens escuros, segue o sistema, botão no menu, escolha salva | nada | E2E de troca de tema + prints claro/escuro desktop e mobile; contraste AA nos botões | feita |
+| V-8 | Aviso de chip caído: webhook assinado (HMAC) para URL configurável + WhatsApp opcional para telefone da equipe, ao cair (após 2 min) e ao voltar | nada | testes do runtime (debounce, assinatura, retry, sem canal reserva); E2E da tela de configuração com prints | feita |
 
 ## Fase 6: redesign visual (menos "cara de IA")
 
