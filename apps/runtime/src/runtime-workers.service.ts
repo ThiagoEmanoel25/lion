@@ -457,6 +457,9 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
     });
     await Promise.all(channels.map(channel => queue.add('connect', { channelId: channel.id, action: 'connect' }, {
       jobId: `startup-${channel.id}-${Date.now()}`,
+      // Depois de um deploy o runtime anterior pode segurar o lock do canal por até 45 s: tenta de novo com espera.
+      attempts: 8,
+      backoff: { type: 'exponential', delay: 5_000 },
       removeOnComplete: 100,
       removeOnFail: 500
     })));

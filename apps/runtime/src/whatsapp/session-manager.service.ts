@@ -5,6 +5,7 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestWaWebVersion,
   jidNormalizedUser,
   type BaileysEventMap,
   type WASocket
@@ -18,6 +19,7 @@ import { RedisService } from '../infra/redis.service.js';
 import { QUEUES, type ConnectionJob } from '../queues.js';
 import { acquireLock, type LockLease } from './distributed-lock.js';
 import { AuthStateStore } from './auth-state.store.js';
+import { CLIENT_VERSION_REJECTED, closeReason, nextFailureCount, reconnectDelayMs, waVersionCache } from './reconnect-policy.js';
 import { MEDIA_MAX_BYTES, ctwaOf, mediaDownloadOptions, menuReply, messageBody, messageType, storableMedia, withCtwa } from './message-content.js';
 
 const LEASE_GRACE_MS = 30_000;
@@ -32,6 +34,11 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   private readonly sessions = new Map<string, LiveSession>();
   private readonly logger = pino({ level: loadConfig().logLevel, base: { service: 'nexo-runtime' }, timestamp: pino.stdTimeFunctions.isoTime, redact: { paths: ['*.password', '*.token', '*.apiKey', '*.accessToken', '*.creds', '*.keys'], censor: '[REDACTED]' } }).child({ module: 'whatsapp' });
   private readonly connectionQueue: Queue<ConnectionJob>;
+  private readonly waVersion = waVersionCache(() => fetchLatestWaWebVersion({ timeout: 10_000 }));
+  /** Falhas seguidas e início da conexão aberta, por canal: definem a espera da próxima reconexão. */
+  private readonly failures = new Map<string, number>();
+  private readonly openedAt = new Map<string, number>();
+  private closing = false;
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -48,20 +55,36 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
 
   getSocket(channelId: string): WASocket | undefined { return this.sessions.get(channelId)?.socket; }
 
+  /** Versão atual do WhatsApp Web (cache de 6 h). Se a busca falhar, conecta com a última boa ou a embutida. */
+  private async whatsAppWebVersion() {
+    const { version, error } = await this.waVersion.get();
+    if (error) {
+      const reason = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
+      this.logger.warn({ reason }, 'could not fetch the current WhatsApp Web version; using the last known or the built-in one');
+    }
+    return version;
+  }
+
   async connect(channelId: string, pairingPhoneNumber?: string) {
     if (this.sessions.has(channelId)) return;
+    // Desligando: não abre sessão nova, senão o lock fica preso até expirar e o próximo runtime não conecta.
+    if (this.closing) throw new Error(`runtime is shutting down; WhatsApp session ${channelId} not started`);
     const channel = await this.prisma.channel.findFirst({ where: { id: channelId, provider: 'baileys', archivedAt: null } });
     if (!channel) throw new Error(`Baileys channel ${channelId} not found`);
+    const version = await this.whatsAppWebVersion();
     const lease = await acquireLock(this.redis, `wa:lock:${channelId}`);
     if (!lease) {
       this.logger.info({ channelId }, 'session is owned by another runtime');
-      return;
+      // Erro, não return: a fila tenta de novo com espera. Num deploy o runtime anterior segura o lock por até
+      // 45 s; com return o job terminava "com sucesso" e o canal ficava parado até o próximo reinício.
+      throw new Error(`WhatsApp session ${channelId} is owned by another runtime`);
     }
 
     try {
       const { state, saveCreds } = await this.authStore.load(channelId);
       const socket = makeWASocket({
         auth: state,
+        ...(version ? { version } : {}),
         browser: Browsers.ubuntu('Zeno Flow'),
         logger: this.logger,
         printQRInTerminal: false,
@@ -160,12 +183,13 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   private async unlinkStoredDevice(channelId: string): Promise<boolean> {
     const { state } = await this.authStore.load(channelId);
     if (!state.creds.registered) return true;
+    const version = await this.whatsAppWebVersion();
     const lease = await acquireLock(this.redis, `wa:lock:${channelId}`);
     if (!lease) return false;
     let socket: WASocket | undefined;
     let timer: NodeJS.Timeout | undefined;
     try {
-      socket = makeWASocket({ auth: state, browser: Browsers.ubuntu('Zeno Flow'), logger: this.logger, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, getMessage: async () => undefined });
+      socket = makeWASocket({ auth: state, ...(version ? { version } : {}), browser: Browsers.ubuntu('Zeno Flow'), logger: this.logger, printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false, getMessage: async () => undefined });
       const sock = socket;
       await new Promise<void>((resolve, reject) => {
         timer = setTimeout(() => reject(new Error('connect timeout')), 10_000);
@@ -190,6 +214,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   private async onConnectionUpdate(channelId: string, update: BaileysEventMap['connection.update']) {
     if (update.qr) await this.setState(channelId, { status: 'QR_REQUIRED', qr: update.qr });
     if (update.connection === 'open') {
+      this.openedAt.set(channelId, Date.now());
       const socket = this.sessions.get(channelId)?.socket;
       const externalPhoneId = socket?.user?.id ? jidNormalizedUser(socket.user.id) : undefined;
       await this.prisma.channel.update({
@@ -204,26 +229,38 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     const session = this.sessions.get(channelId);
     // Baileys already supplies a Boom here. Wrapping it in a new Boom would
     // commonly turn the original 401 into 500 and miss the logged-out branch.
-    const statusCode = (update.lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
+    const error = update.lastDisconnect?.error;
+    const statusCode = (error as Boom | undefined)?.output?.statusCode;
     const loggedOut = statusCode === DisconnectReason.loggedOut;
     const manualClose = session?.manualClose ?? false;
+    const failures = nextFailureCount(this.failures.get(channelId) ?? 0, this.openedAt.get(channelId), Date.now());
+    this.openedAt.delete(channelId);
     await this.dropSession(channelId);
+    // Versão de WhatsApp Web recusada: a próxima conexão busca a versão atual.
+    if (statusCode === CLIENT_VERSION_REJECTED) this.waVersion.invalidate();
 
     if (loggedOut) {
+      this.failures.delete(channelId);
+      this.logger.warn({ channelId, ...closeReason(error) }, 'whatsapp logged out');
       await this.authStore.clear(channelId);
       await this.prisma.channel.update({ where: { id: channelId }, data: { status: 'DISCONNECTED', externalPhoneId: null } });
       await this.setState(channelId, { status: 'LOGGED_OUT' });
     } else if (!manualClose) {
+      this.failures.set(channelId, failures);
+      const delayMs = reconnectDelayMs(failures);
+      this.logger.warn({ channelId, ...closeReason(error), failures, retryInMs: delayMs }, 'whatsapp connection closed; reconnecting');
       await this.prisma.channel.update({ where: { id: channelId }, data: { status: 'DEGRADED' } });
       await this.setState(channelId, { status: 'RECONNECTING' });
       await this.connectionQueue.add('reconnect', { channelId, action: 'reconnect' }, {
         jobId: `reconnect-${channelId}-${Date.now()}`,
-        delay: 3_000,
+        delay: delayMs,
         attempts: 8,
         backoff: { type: 'exponential', delay: 2_000 },
         removeOnComplete: 100,
         removeOnFail: 500
       });
+    } else {
+      this.failures.delete(channelId);
     }
   }
 
@@ -373,6 +410,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
+    this.closing = true;
     for (const [channelId, session] of this.sessions) {
       session.manualClose = true;
       session.socket.end(new Error('runtime shutdown'));
