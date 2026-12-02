@@ -14,7 +14,7 @@ import { outboundMessageId } from './whatsapp/message-id.js';
 import { AutomationEngineService } from './automation/automation-engine.service.js';
 import { KnowledgeIndexerService } from './knowledge/knowledge-indexer.service.js';
 import { interactivePayload, loadStickerBytes, outboundPresence,playbookAssetId,regularOutboundContent, sendInteractiveButtons } from './whatsapp/outbound-content.js';
-import { firstName } from './automation/live-context.js';
+import { ctwaContext, firstName } from './automation/live-context.js';
 import { MEDIA_RETENTION_MS } from './whatsapp/message-content.js';
 import { acceptsNewEntrants, isOncePerContact, matchesAutomationTrigger, shouldStartForContact } from './automation/trigger.js';
 import { pendingWaitOf, waitBufferSeconds } from './automation/wait-response.js';
@@ -434,7 +434,7 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
       context: {
         trigger: { event: input.triggerEvent, route:routeReason,messageId: input.messageId ?? null, tagId: input.tagId ?? null },
         contact: { id: conversation.contact.id, name: conversation.contact.name, firstName: firstName(conversation.contact.name), phone: conversation.contact.phone, email: conversation.contact.email, stage: conversation.contact.stage, customFields: conversation.contact.customFields, tags: conversation.contact.tags.map(item => ({ id: item.tag.id, name: item.tag.name })), tagIds: conversation.contact.tags.map(item => item.tag.id) },
-        conversation: { id: conversation.id, status: conversation.status, mode: conversation.mode },
+        conversation: { id: conversation.id, status: conversation.status, mode: conversation.mode, ctwa: ctwaContext(conversation.metadata) },
         channel: { id: conversation.channel.id, phone: conversation.channel.phoneNumber },
         last_message: lastMessage
       }

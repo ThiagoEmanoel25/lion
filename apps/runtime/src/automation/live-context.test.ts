@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstName, liveConditionContext, mergeLiveContext, type LiveSnapshot } from './live-context.js';
+import { ctwaContext, firstName, liveConditionContext, mergeLiveContext, type LiveSnapshot } from './live-context.js';
 
 const snapshot = (overrides: Partial<LiveSnapshot> = {}): LiveSnapshot => ({
   timeZone: 'America/Bahia',
@@ -41,5 +41,19 @@ describe('firstName', () => {
   });
   it('vai para o contexto ao vivo', () => {
     expect(liveConditionContext(snapshot()).contact.firstName).toBe('Ana');
+  });
+});
+
+describe('ctwaContext', () => {
+  it('expõe clid e sourceId do clique no anúncio', () => {
+    expect(ctwaContext({ ctwa: { clid: 'abc', sourceId: '120', receivedAt: '2026-12-01' } })).toEqual({ clid: 'abc', sourceId: '120' });
+    expect(ctwaContext({ ctwa: { clid: 'abc' } })).toEqual({ clid: 'abc', sourceId: null });
+  });
+  it('null sem anúncio ou com metadata inválida', () => {
+    for (const value of [null, undefined, {}, [], 'x', { ctwa: {} }, { ctwa: { clid: '' } }]) expect(ctwaContext(value)).toBeNull();
+  });
+  it('vai para o contexto das condições', () => {
+    const live = liveConditionContext(snapshot({ conversation: { id: 'v1', status: 'QUEUED', mode: 'AI', assigneeId: null, queue: null, ctwa: { clid: 'abc', sourceId: null } } }));
+    expect(live.conversation.ctwa).toEqual({ clid: 'abc', sourceId: null });
   });
 });

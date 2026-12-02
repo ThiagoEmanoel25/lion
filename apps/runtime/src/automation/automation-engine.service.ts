@@ -12,7 +12,7 @@ import { requestDeletions } from './message-deletion.js';
 import { applyChatController } from './chat-controller.js';
 import { menuOptions, menuTimeoutSeconds, renderTemplate, resolveMenuChoice, routesByChoice, selectAiRouteEdge, selectNextEdge, selectPortEdge, setAiResponseContext, setContextPath, getPathValue, type AutomationDefinition, type AutomationNode } from './routing.js';
 import { integrationOutcome, parseResponseFields } from './integration.js';
-import { liveConditionContext, mergeLiveContext } from './live-context.js';
+import { ctwaContext, liveConditionContext, mergeLiveContext } from './live-context.js';
 import { buildAiMessages, callOpenAi, resolveOpenAiKey, transcribeOpenAiAudio } from './ai-call.js';
 import { aiLastMessage, joinReplies, pendingWaitOf,waitReplyActions, waitTimeoutSeconds, type PendingWait } from './wait-response.js';
 import { itemMessage, pauseSeconds, safeMediaUrl,sequenceItems, sequenceJobOptions, type SequenceItem } from './message-sequence.js';
@@ -902,7 +902,7 @@ export class AutomationEngineService implements OnModuleDestroy {
       timeZone: conversation.workspace.timezone,
       now: new Date(),
       contact: { id: contact.id, name: contact.name, phone: contact.phone, email: contact.email, stage: contact.stage, customFields: contact.customFields, tags: contact.tags.map(item => ({ id: item.tag.id, name: item.tag.name })) },
-      conversation: { id: conversation.id, status: conversation.status, mode: conversation.mode, assigneeId: conversation.assigneeId, queue: conversation.queue },
+      conversation: { id: conversation.id, status: conversation.status, mode: conversation.mode, assigneeId: conversation.assigneeId, queue: conversation.queue, ctwa: ctwaContext(conversation.metadata) },
       lastInboundAt: lastInbound?.createdAt ?? null,
       kanban: contact.kanbanCards
     });
