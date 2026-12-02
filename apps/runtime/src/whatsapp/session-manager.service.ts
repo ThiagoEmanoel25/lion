@@ -32,6 +32,13 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 
 type LiveSession = { socket: WASocket; lease: LockLease; renewTimer: NodeJS.Timeout; manualClose: boolean };
 
+/** Stub de mensagem não decifrada (CIPHERTEXT = 2) ou sem nenhum conteúdo. */
+export function isUndecryptedPlaceholder(incoming: { message?: unknown; messageStubType?: unknown }): boolean {
+  if (incoming.messageStubType === 2) return true;
+  const message = incoming.message;
+  return !message || (typeof message === 'object' && Object.keys(message as object).filter(key => key !== 'messageContextInfo').length === 0);
+}
+
 @Injectable()
 export class WhatsAppSessionManager implements OnModuleDestroy {
   private readonly sessions = new Map<string, LiveSession>();
@@ -341,6 +348,13 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     {
       const externalId = incoming.key.id;
       if (!externalId || incoming.key.fromMe) return;
+      // Mensagem que o WhatsApp ainda não conseguiu decifrar (stub CIPHERTEXT, sem conteúdo): não grava.
+      // O remetente reenvia após o recibo de retry com o mesmo id; se gravássemos o vazio agora, o reenvio
+      // com o texto real seria descartado como duplicado e a conversa mostraria só "[TEXT]".
+      if (isUndecryptedPlaceholder(incoming)) {
+        this.logger.info({ channelId, externalId }, 'skipping undecrypted placeholder; waiting for resend');
+        return;
+      }
       const remoteJid = await this.individualJid(channelId, incoming.key as { remoteJid?: string | null; remoteJidAlt?: string | null; senderPn?: string | null });
       if (!remoteJid) return;
       const channel = await this.prisma.channel.findUnique({ where: { id: channelId } });
