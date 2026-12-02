@@ -9,7 +9,7 @@ import { PrismaService } from '../infra/prisma.service.js';
 import { RedisService } from '../infra/redis.service.js';
 import { AssignmentError, resolveAssignment } from './department.js';
 import { requestDeletions } from './message-deletion.js';
-import { applyChatController } from './chat-controller.js';
+import { applyChatController, clearContactTagsOnResolve } from './chat-controller.js';
 import { menuOptions, menuTimeoutSeconds, renderTemplate, resolveMenuChoice, routesByChoice, selectAiRouteEdge, selectNextEdge, selectPortEdge, setAiResponseContext, setContextPath, getPathValue, type AutomationDefinition, type AutomationNode } from './routing.js';
 import { integrationOutcome, parseResponseFields } from './integration.js';
 import { ctwaContext, liveConditionContext, mergeLiveContext } from './live-context.js';
@@ -511,7 +511,7 @@ export class AutomationEngineService implements OnModuleDestroy {
         const valueCents = typeof node.config.valueCents === 'number' && Number.isInteger(node.config.valueCents) ? node.config.valueCents : undefined;
         await this.prisma.$transaction(async tx => {
           await tx.outcome.create({ data: { workspaceId, conversationId, contactId: conversation.contactId, type: type as never, valueCents, metadata: asJson({ executionId, nodeId: node.id }) } });
-          if (type === 'RESOLVED') {await tx.conversation.update({ where: { id: conversationId }, data: { status: 'RESOLVED', resolvedAt: new Date() } });if(conversation.status!=='RESOLVED')await tx.outboxEvent.create({data:{workspaceId,aggregate:'Conversation',aggregateId:conversationId,type:'automation.channel_slot.requested',payload:{conversationId,slot:'CONVERSATION_RESOLVED'}}})}
+          if (type === 'RESOLVED') {await tx.conversation.update({ where: { id: conversationId }, data: { status: 'RESOLVED', resolvedAt: new Date() } });if(conversation.status!=='RESOLVED'){await clearContactTagsOnResolve(tx,workspaceId,conversationId);await tx.outboxEvent.create({data:{workspaceId,aggregate:'Conversation',aggregateId:conversationId,type:'automation.channel_slot.requested',payload:{conversationId,slot:'CONVERSATION_RESOLVED'}}})}}
           await tx.executionStep.update({ where: { id: step.id }, data: { status: 'SUCCEEDED', output: { type, valueCents }, finishedAt: new Date() } });
           await tx.execution.update({ where: { id: executionId }, data: { status: 'SUCCEEDED', currentNode: node.id, context: asJson(context), finishedAt: new Date() } });
         });

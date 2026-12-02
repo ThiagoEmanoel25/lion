@@ -21,3 +21,11 @@ export function listTransition(status:ConversationStatus,direction:'back'|'forwa
   if(status==='ASSIGNED')return {status:'QUEUED' as const,mode:'HUMAN' as const,assigneeId:null,resolvedAt:null};
   return null;
 }
+
+type TagTx={conversation:{findFirst(args:{where:{id:string;workspaceId:string};select:{contactId:true}}):Promise<{contactId:string}|null>};contactTag:{deleteMany(args:{where:{contactId:string;tag:{workspaceId:string}}}):Promise<{count:number}>}};
+// Encerrar "reinicia" o contato: remove só o vínculo contato-etiqueta (as etiquetas do workspace ficam). Não dispara automação.
+export async function clearContactTagsOnResolve(tx:TagTx,workspaceId:string,conversationId:string){
+  const conversation=await tx.conversation.findFirst({where:{id:conversationId,workspaceId},select:{contactId:true}});
+  if(!conversation)return 0;
+  return (await tx.contactTag.deleteMany({where:{contactId:conversation.contactId,tag:{workspaceId}}})).count;
+}

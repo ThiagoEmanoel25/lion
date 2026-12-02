@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {listTransition,modeTransition,statusTransition} from './state.js';
+import {clearContactTagsOnResolve,listTransition,modeTransition,statusTransition} from './state.js';
 
 describe('conversation transitions',()=>{
   it('atribui a conversa ao operador no handoff humano',()=>{
@@ -22,5 +22,18 @@ describe('conversation transitions',()=>{
     expect(listTransition('ASSIGNED','forward','user-1',now)).toMatchObject({status:'RESOLVED',resolvedAt:now});
     expect(listTransition('RESOLVED','back','user-1',now)).toMatchObject({status:'ASSIGNED',resolvedAt:null});
     expect(listTransition('QUEUED','back','user-1',now)).toBeNull();
+  });
+});
+
+describe('encerrar limpa etiquetas do contato',()=>{
+  it('remove só os vínculos do contato da conversa no workspace',async()=>{
+    const calls:unknown[]=[];
+    const tx={conversation:{findFirst:async()=>({contactId:'ct'})},contactTag:{deleteMany:async(args:unknown)=>{calls.push(args);return {count:2}}}};
+    expect(await clearContactTagsOnResolve(tx,'w','c')).toBe(2);
+    expect(calls).toEqual([{where:{contactId:'ct',tag:{workspaceId:'w'}}}]);
+  });
+  it('conversa de outro workspace não limpa nada',async()=>{
+    const tx={conversation:{findFirst:async()=>null},contactTag:{deleteMany:async()=>{throw new Error('não deveria')}}};
+    expect(await clearContactTagsOnResolve(tx,'w','c')).toBe(0);
   });
 });

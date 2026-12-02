@@ -23,6 +23,7 @@ import { deleteOnTagIdOf } from './automation/message-deletion.js';
 import {selectInboundRoute} from './automation/channel-routing.js';
 import {dispatchScheduledMessage} from './scheduled-message.js';
 import {sendOutsideHoursNotice} from './automation/outside-hours.js';
+import {inboundCountWhere,oncePerContactPriorWhere} from './automation/chat-controller.js';
 
 const OUTBOX_LEASE_MS = 120_000;
 const OUTBOX_MAX_ATTEMPTS = 10;
@@ -404,7 +405,7 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
     if(input.slot){selected=conversation.channel.flowConfigs.find(item=>item.slot===input.slot)?.playbook??null;routeReason=input.slot.toLocaleLowerCase()}
     else if(input.triggerEvent==='message.received'){
       const body=input.messageId?(await this.prisma.message.findUnique({where:{id:input.messageId},select:{body:true}}))?.body??'':'';
-      const firstMessage=await this.prisma.message.count({where:{direction:'INBOUND',conversation:{contactId:conversation.contactId,channelId:conversation.channelId}}})<=1;
+      const firstMessage=await this.prisma.message.count({where:inboundCountWhere(conversation.id)})<=1;
       const configs=new Map(conversation.channel.flowConfigs.map(item=>[item.slot,item]));const fallback=configs.get('DEFAULT_RESPONSE');
       const hasRecentExecution=fallback?Boolean(await this.prisma.execution.findFirst({where:{conversation:{contactId:conversation.contactId,channelId:conversation.channelId},startedAt:{gte:new Date(Date.now()-fallback.windowHours*3_600_000)}},select:{id:true}})):false;
       const route=selectInboundRoute({body,keywords:conversation.channel.keywords.filter(item=>acceptsNewEntrants(item.playbook.status)).map(item=>({id:item.id,keyword:item.keyword,normalizedKeyword:item.normalizedKeyword,match:item.match,playbookId:item.playbookId})),welcomePlaybookId:configs.get('WELCOME')?.playbookId,defaultPlaybookId:fallback?.playbookId,firstMessage,hasRecentExecution});
@@ -417,7 +418,7 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
     const active = await this.prisma.execution.findFirst({ where: { conversationId: conversation.id, playbookVersionId: version.id, status: { in: ['RUNNING', 'WAITING'] } } });
     if (active) return;
     const once = !directRoute&&isOncePerContact(version.definition);
-    const prior = once && !!await this.prisma.execution.findFirst({ where: { playbookVersion: { playbookId: version.playbookId }, conversation: { contactId: conversation.contactId } }, select: { id: true } });
+    const prior = once && !!await this.prisma.execution.findFirst({ where: oncePerContactPriorWhere(version.playbookId, conversation.contactId), select: { id: true } });
     if (!shouldStartForContact(once, prior)) return;
     if (!await this.canStartExecution(conversation.workspaceId)) {
       await this.prisma.$transaction([

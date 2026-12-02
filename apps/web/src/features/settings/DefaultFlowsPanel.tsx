@@ -6,7 +6,7 @@ import {ErrorState,LoadingState} from '../../shared/ui/AsyncState';
 import {useBulkChannelFlowSettings,useChannelFlowSettings,useSaveChannelFlowSettings} from './api/queries';
 
 const slots:Array<{id:ChannelFlowSlot;title:string;description:string}>=[
-  {id:'WELCOME',title:'Boas-vindas',description:'Primeiro contato recebido nesta conexão.'},
+  {id:'WELCOME',title:'Boas-vindas',description:'Primeira mensagem de cada nova conversa nesta conexão (inclusive após encerrar a anterior).'},
   {id:'DEFAULT_RESPONSE',title:'Resposta padrão',description:'Fallback quando nenhuma palavra-chave combinar.'},
   {id:'CONVERSATION_RESOLVED',title:'Conversa finalizada',description:'Executado quando a conversa for marcada como resolvida.'},
   {id:'HANDOFF_CLOSED',title:'Atendimento humano encerrado',description:'Executado quando o atendimento sair do modo humano.'}
