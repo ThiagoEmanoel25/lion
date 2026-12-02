@@ -12,7 +12,8 @@ vi.mock('@whiskeysockets/baileys', () => ({
   DisconnectReason: { loggedOut: 401 },
   downloadMediaMessage: async () => Buffer.alloc(0),
   fetchLatestWaWebVersion: (options: unknown) => h.fetchVersion(options),
-  jidNormalizedUser: (jid: string) => jid
+  jidNormalizedUser: (jid: string) => jid,
+  makeCacheableSignalKeyStore: (keys: unknown) => keys
 }));
 
 import { STABLE_CONNECTION_MS } from './reconnect-policy.js';

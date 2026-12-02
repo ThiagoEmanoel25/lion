@@ -1,4 +1,4 @@
-import { generateWAMessageFromContent, prepareWAMessageMedia, proto, type AnyMessageContent, type WASocket } from '@whiskeysockets/baileys';
+import { generateWAMessageFromContent, prepareWAMessageMedia, proto, type AnyMessageContent, type WAMessage, type WASocket } from '@whiskeysockets/baileys';
 import { MENU_MAX_OPTIONS } from '@nexo/contracts';
 import { assertPublicHttpsUrl, assertSticker, STICKER_MAX_BYTES } from '@nexo/domain';
 
@@ -78,7 +78,7 @@ export async function sendInteractiveButtons(input: {
   buttonText?: string;
   imageUrl?: string | null;
   imageData?: Buffer | null;
-  quoted?: proto.IWebMessageInfo;
+  quoted?: WAMessage;
 }): Promise<string> {
   const { socket, jid, messageId, text, footer, buttons, mode = 'buttons', buttonText, imageUrl,imageData, quoted } = input;
   if (!socket.user?.id) throw new Error('WhatsApp socket has no authenticated user');

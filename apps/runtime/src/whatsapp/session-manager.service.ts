@@ -7,6 +7,7 @@ import makeWASocket, {
   downloadMediaMessage,
   fetchLatestWaWebVersion,
   jidNormalizedUser,
+  makeCacheableSignalKeyStore,
   type BaileysEventMap,
   type WASocket
 } from '@whiskeysockets/baileys';
@@ -37,7 +38,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   private readonly logger = pino({ level: loadConfig().logLevel, base: { service: 'nexo-runtime' }, timestamp: pino.stdTimeFunctions.isoTime, redact: { paths: ['*.password', '*.token', '*.apiKey', '*.accessToken', '*.creds', '*.keys'], censor: '[REDACTED]' } }).child({ module: 'whatsapp' });
   private readonly connectionQueue: Queue<ConnectionJob>;
   private readonly alertQueue: Queue<ChannelAlertJob>;
-  private readonly waVersion = waVersionCache(() => fetchLatestWaWebVersion({ timeout: 10_000 }));
+  private readonly waVersion = waVersionCache(() => fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) }));
   /** Falhas seguidas e início da conexão aberta, por canal: definem a espera da próxima reconexão. */
   private readonly failures = new Map<string, number>();
   private readonly openedAt = new Map<string, number>();
@@ -94,7 +95,8 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     try {
       const { state, saveCreds } = await this.authStore.load(channelId);
       const socket = makeWASocket({
-        auth: state,
+        // Cache em memória sobre o store do Postgres: menos leituras e menos corrida em pre-keys/sessões.
+        auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, this.logger) },
         ...(version ? { version } : {}),
         browser: Browsers.ubuntu('Zuno Flow'),
         logger: this.logger,
@@ -289,14 +291,23 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
 
   /**
    * Só conversas individuais viram contato. Grupos (@g.us), newsletters, listas de transmissão e status
-   * são ignorados. Um JID @lid só é aceito se o próprio evento trouxer o número real (senderPn).
+   * são ignorados. Um JID @lid é traduzido para o número real (PN) pelo JID alternativo do próprio evento
+   * (remoteJidAlt/senderPn) ou pelo mapeamento LID→PN que o Baileys mantém (signalRepository.lidMapping).
    * Retorna o JID individual (@s.whatsapp.net) ou null.
    */
-  private individualJid(channelId: string, key: { remoteJid?: string | null; senderPn?: string | null }): string | null {
+  private async individualJid(channelId: string, key: { remoteJid?: string | null; remoteJidAlt?: string | null; senderPn?: string | null }): Promise<string | null> {
     const jid = key.remoteJid ?? '';
     if (jid.endsWith('@s.whatsapp.net')) return jid;
     if (jid.endsWith('@lid')) {
-      if (key.senderPn?.endsWith('@s.whatsapp.net')) return key.senderPn;
+      const pn = (value?: string | null) => value?.endsWith('@s.whatsapp.net') ? jidNormalizedUser(value) : null;
+      const direct = pn(key.remoteJidAlt) ?? pn(key.senderPn);
+      if (direct) return direct;
+      try {
+        const mapped = pn(await this.sessions.get(channelId)?.socket.signalRepository.lidMapping.getPNForLID(jid));
+        if (mapped) return mapped;
+      } catch (error) {
+        this.logger.warn({ channelId, remoteJid: jid, err: error }, 'LID to phone number lookup failed');
+      }
       this.logger.warn({ channelId, remoteJid: jid }, 'ignoring inbound from @lid JID without a phone number mapping (no contact created)');
       return null;
     }
@@ -330,7 +341,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     {
       const externalId = incoming.key.id;
       if (!externalId || incoming.key.fromMe) return;
-      const remoteJid = this.individualJid(channelId, incoming.key as { remoteJid?: string | null; senderPn?: string | null });
+      const remoteJid = await this.individualJid(channelId, incoming.key as { remoteJid?: string | null; remoteJidAlt?: string | null; senderPn?: string | null });
       if (!remoteJid) return;
       const channel = await this.prisma.channel.findUnique({ where: { id: channelId } });
       if (!channel) return;

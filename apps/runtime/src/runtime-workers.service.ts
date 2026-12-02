@@ -1,7 +1,7 @@
 import { Inject,Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { DelayedError, Job, Queue, Worker } from 'bullmq';
-import {proto} from '@whiskeysockets/baileys';
+import {proto,type WAMessage} from '@whiskeysockets/baileys';
 import pino from 'pino';
 import { PrismaService } from './infra/prisma.service.js';
 import { RedisService } from './infra/redis.service.js';
@@ -195,7 +195,7 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
       if((message.providerPayload as {verifyWebp?:unknown}|null)?.verifyWebp===true&&message.mediaUrl){const data=await loadStickerBytes(message.mediaUrl,asset);asset={data,contentType:'image/webp',fileName:asset?.fileName??'sticker.webp'}}
       const content = regularOutboundContent(message,asset);
       const quotedSource=typeof payload.quotedMessageId==='string'?await this.prisma.message.findFirst({where:{id:payload.quotedMessageId,conversationId:message.conversationId,direction:'INBOUND'},select:{externalId:true,body:true}}):null;
-      const quoted=quotedSource?.externalId?proto.WebMessageInfo.create({key:{remoteJid:jid,fromMe:false,id:quotedSource.externalId},message:{conversation:quotedSource.body??'Mídia'}}):undefined;
+      const quoted=quotedSource?.externalId?proto.WebMessageInfo.create({key:{remoteJid:jid,fromMe:false,id:quotedSource.externalId},message:{conversation:quotedSource.body??'Mídia'}}) as WAMessage:undefined;
       const externalId = content
         ? (await socket.sendMessage(jid, content, { messageId,...(quoted?{quoted}:{}) }))?.key.id
         : await sendInteractiveButtons({
