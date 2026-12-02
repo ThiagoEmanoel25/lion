@@ -20,6 +20,7 @@ import { QUEUES, type ChannelAlertJob, type ConnectionJob } from '../queues.js';
 import { channelCameBack, channelWentDown } from './channel-alerts.js';
 import { acquireLock, type LockLease } from './distributed-lock.js';
 import { AuthStateStore } from './auth-state.store.js';
+import { sentMessageStore } from './sent-message-store.js';
 import { CLIENT_VERSION_REJECTED, closeReason, nextFailureCount, reconnectDelayMs, waVersionCache } from './reconnect-policy.js';
 import { MEDIA_MAX_BYTES, ctwaOf, mediaDownloadOptions, menuReply, messageBody, messageType, storableMedia, withCtwa } from './message-content.js';
 
@@ -41,6 +42,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   private readonly failures = new Map<string, number>();
   private readonly openedAt = new Map<string, number>();
   private closing = false;
+  private readonly sent: ReturnType<typeof sentMessageStore>;
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -49,6 +51,7 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
   ) {
     this.connectionQueue = new Queue(QUEUES.whatsappConnection, { connection: this.redis });
     this.alertQueue = new Queue(QUEUES.channelAlerts, { connection: this.redis });
+    this.sent = sentMessageStore(this.redis);
   }
 
   /** Handlers de evento do socket nunca podem gerar unhandledRejection. */
@@ -99,7 +102,8 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
         markOnlineOnConnect: false,
         syncFullHistory: false,
         generateHighQualityLinkPreview: false,
-        getMessage: async () => undefined
+        // Reenvio quando o destinatário não consegue decifrar (recibo retry): devolve o que enviamos.
+        getMessage: async key => this.sent.get(channelId, key.id)
       });
       let lastRenewedAt = Date.now();
       const renewTimer = setInterval(() => {
@@ -304,6 +308,11 @@ export class WhatsAppSessionManager implements OnModuleDestroy {
     // Cada mensagem é isolada: o erro de uma (após retentativas) não descarta o restante do lote.
     for (const incoming of event.messages) {
       const externalId = incoming.key?.id;
+      if (incoming.key?.fromMe) {
+        // Mensagem que nós enviamos: guarda o conteúdo para um possível reenvio. Nunca vira inbound.
+        await this.sent.save(channelId, externalId, incoming.message).catch(error => this.logger.warn({ channelId, externalId, err: error }, 'failed to store sent message for retries'));
+        continue;
+      }
       for (let attempt = 0; attempt < INBOUND_MAX_ATTEMPTS; attempt++) {
         try {
           await this.processInbound(channelId, incoming);
