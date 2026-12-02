@@ -13,6 +13,7 @@ import { WhatsAppSessionManager } from './whatsapp/session-manager.service.js';
 import { outboundMessageId } from './whatsapp/message-id.js';
 import { AutomationEngineService } from './automation/automation-engine.service.js';
 import { KnowledgeIndexerService } from './knowledge/knowledge-indexer.service.js';
+import { voiceNotePreparer } from './whatsapp/voice-note.js';
 import { interactivePayload, loadStickerBytes, outboundPresence,playbookAssetId,regularOutboundContent, sendInteractiveButtons } from './whatsapp/outbound-content.js';
 import { ctwaContext, firstName } from './automation/live-context.js';
 import { MEDIA_RETENTION_MS } from './whatsapp/message-content.js';
@@ -33,6 +34,8 @@ const BROADCAST_RECONNECT_RE = /^Canal reconectando: nova tentativa (\d+)\//;
 @Injectable()
 export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
   private readonly workers: Worker[] = [];
+  /** Nota de voz vira OGG/Opus antes do envio (MP3 importado da Leona não toca como nota de voz). */
+  private readonly prepareVoiceNote = voiceNotePreparer();
   private readonly queues: Queue[] = [];
   private readonly logger = pino({ level: process.env.LOG_LEVEL ?? 'info', base: { service: 'nexo-runtime' }, timestamp: pino.stdTimeFunctions.isoTime, redact: { paths: ['*.password', '*.token', '*.apiKey', '*.accessToken'], censor: '[REDACTED]' } }).child({ module: 'runtime-workers' });
   private outboxTimer?: NodeJS.Timeout;
@@ -193,7 +196,8 @@ export class RuntimeWorkers implements OnModuleInit, OnModuleDestroy {
       if(assetId&&!stored)throw new Error('PLAYBOOK_ASSET_NOT_FOUND');
       let asset:{data:Buffer;contentType:string;fileName:string}|null=stored?{...stored,data:Buffer.from(stored.data)}:null;
       if((message.providerPayload as {verifyWebp?:unknown}|null)?.verifyWebp===true&&message.mediaUrl){const data=await loadStickerBytes(message.mediaUrl,asset);asset={data,contentType:'image/webp',fileName:asset?.fileName??'sticker.webp'}}
-      const content = regularOutboundContent(message,asset);
+      const built = regularOutboundContent(message,asset);
+      const content = built ? await this.prepareVoiceNote(built as Record<string, unknown>) as typeof built : null;
       const quotedSource=typeof payload.quotedMessageId==='string'?await this.prisma.message.findFirst({where:{id:payload.quotedMessageId,conversationId:message.conversationId,direction:'INBOUND'},select:{externalId:true,body:true}}):null;
       const quoted=quotedSource?.externalId?proto.WebMessageInfo.create({key:{remoteJid:jid,fromMe:false,id:quotedSource.externalId},message:{conversation:quotedSource.body??'Mídia'}}) as WAMessage:undefined;
       const externalId = content
