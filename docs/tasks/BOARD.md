@@ -70,6 +70,9 @@ Verificado por mim: 18 arquivos `*.flow.test.ts` em `apps/api/src/modules/*`; co
 | V-6 | Renomear fluxo no editor; clicar num ajuste da validação abre a edição do bloco | nada | E2E ui6 desktop+mobile com prints | feita |
 | V-7 | Tema escuro: tokens escuros, segue o sistema, botão no menu, escolha salva | nada | E2E de troca de tema + prints claro/escuro desktop e mobile; contraste AA nos botões | feita |
 | V-8 | Aviso de chip caído: webhook assinado (HMAC) para URL configurável + WhatsApp opcional para telefone da equipe, ao cair (após 2 min) e ao voltar | nada | testes do runtime (debounce, assinatura, retry, sem canal reserva); E2E da tela de configuração com prints | feita |
+| V-9 | Assistente no app (botão flutuante): chat com IA (OpenAI do workspace) e ferramentas para criar/editar fluxos só em rascunho e consultar estatísticas de conversas, fluxos e saúde dos números | nada | testes das ferramentas (permissão, workspace, rascunho validado), E2E com provedor falso + prints desktop/mobile | feita localment| V-9a | Assistente: API com streaming (SSE: texto em pedaços, eventos de ferramenta, fim, erro, cancelamento) e memória persistida por usuário (conversas, mensagens, resumo das antigas) | nada | testes da API (stream, cancelamento, isolamento por usuário/workspace, resumo); migração aditiva | feita (local) |
+| V-9b | Assistente: chat do frontend com streaming e boas práticas (parar, tentar de novo, copiar, markdown seguro, rolagem inteligente, Enter/Shift+Enter, lista de conversas, nova conversa, erros claros, a11y) | V-9a (contrato) | testes web + E2E ui9 desktop/mobile claro/escuro com prints | feita (local) |
+e (sem deploy) |
 
 ## Fase 6: redesign visual (menos "cara de IA")
 

@@ -7,6 +7,7 @@ import {Bot,BookOpen,Menu,X,Megaphone,ChevronDown,Columns3,CreditCard,HelpCircle
 import {APP_NAME,APP_TAGLINE} from '../shared/brand';
 import {label,PLAN_LABELS} from '../features/settings/labels';
 import {THEME_LABELS,nextPreference,readPreference,setPreference,watchSystemTheme,type ThemePreference} from '../shared/theme';
+import {AssistantWidget} from '../features/assistant/AssistantWidget';
 import './layout.css';
 
 const groups=[
@@ -59,5 +60,6 @@ function LayoutShell(){
       <footer><span className="avatar">{session?.user.name.slice(0,2).toUpperCase()??'--'}</span><div><b>{session?.user.name}</b><small>{session?.workspace.role}</small><Link className="profile-link" to="/perfil" onClick={()=>setMenuOpen(false)}>Meu perfil</Link></div><button type="button" aria-label="Sair da conta" onClick={()=>void logout()}>Sair</button></footer>
     </aside>
     <main id="conteudo" tabIndex={-1}><div className="topbar"><button className="mobile-menu-button" aria-label="Abrir menu" aria-expanded={menuOpen} aria-controls="menu-lateral" onClick={()=>setMenuOpen(true)}><Menu size={22} aria-hidden="true"/></button><span>{session?.workspace.name}</span></div><Outlet/></main>
+    <AssistantWidget/>
   </div>
 }

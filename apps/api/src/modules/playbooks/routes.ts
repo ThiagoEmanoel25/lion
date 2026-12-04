@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   AutomationDefinitionSchema,
   ArchivePlaybookInput,
@@ -58,7 +58,7 @@ async function uniqueFolderName<T>(write: () => Promise<T>) {
   }
 }
 
-async function validateForWorkspace(prisma:unknown,workspaceId:string,value:unknown){
+export async function validateForWorkspace(prisma:unknown,workspaceId:string,value:unknown){
   const validation=validateAutomation(value);
   if(!validation.definition)return validation;
   const flowJumpTargets=[...new Set(validation.definition.nodes.flatMap(node=>node.kind==='flow_jump'&&typeof node.config.targetPlaybookId==='string'&&node.config.targetPlaybookId.trim()?[node.config.targetPlaybookId]:[]))];
@@ -80,6 +80,44 @@ async function validateForWorkspace(prisma:unknown,workspaceId:string,value:unkn
   const assetIssues=assetIds.filter(id=>!ownAssets.has(id)).map(id=>({level:'error' as const,code:'ASSET_NOT_FOUND',message:'Um arquivo usado no fluxo não existe neste workspace. Envie o arquivo novamente.',nodeId:validation.definition!.nodes.find(node=>JSON.stringify(node.config).includes(id))?.id??''}));
   const issues=[...validation.issues,...flowJumpIssues,...assetIssues,...await kanbanReferenceIssues(prisma,workspaceId,validation.definition),...await pixelReferenceIssues(prisma,workspaceId,validation.definition)];
   return {...validation,valid:!issues.some(issue=>issue.level==='error'),issues};
+}
+
+type Auth = { workspaceId: string; userId: string };
+type Log = { warn: (...args: never[]) => unknown };
+// Shared by POST /versions and the assistant: validates, checks expected version/checksum, audits. Never publishes.
+export async function saveDraftVersion(prisma: PrismaClient, auth: Auth, id: string, expectedVersion: number, definitionInput: unknown, log?: Log) {
+  const validation = await validateForWorkspace(prisma, auth.workspaceId, definitionInput);
+  if (!validation.valid || !validation.definition) throw new DomainError('INVALID_AUTOMATION', 'A automação possui erros.', 422, validation.issues);
+  const definition = validation.definition;
+  try {
+    return await retrySerializable(() => prisma.$transaction(async tx => {
+      const playbook = await tx.playbook.findFirst({ where: { id, workspaceId: auth.workspaceId }, include: { versions: { orderBy: { version: 'desc' }, take: 1 } } });
+      if (!playbook) throw new DomainError('NOT_FOUND', 'Automação não encontrada.', 404);
+      if (playbook.status === 'ARCHIVED') throw new DomainError('PLAYBOOK_ARCHIVED', 'Fluxo arquivado é somente leitura. Desarquive para editar.', 409);
+      const current = playbook.versions[0]?.version ?? 0;
+      if (current !== expectedVersion) throw new DomainError('VERSION_CONFLICT', 'Existe uma versão mais recente. Recarregue antes de salvar.', 409, { currentVersion: current });
+      const nextChecksum = checksum(definition);
+      if (playbook.versions[0]?.checksum === nextChecksum) throw new DomainError('UNCHANGED_DEFINITION', 'Não há alterações para salvar.', 409, { currentVersion: current });
+      const created = await tx.playbookVersion.create({ data: { playbookId: id, version: current + 1, definition: json(definition), checksum: nextChecksum, createdById: auth.userId } });
+      await audit(tx, { workspaceId: auth.workspaceId, actorId: auth.userId, action: 'playbook.version_created', targetType: 'Playbook', targetId: id, changes: { version: created.version } });
+      return created;
+    }, { isolationLevel: 'Serializable' }), { attempts: 12, ...(log ? { log: log as never } : {}), label: 'playbook.version' });
+  } catch (error) {
+    if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002') throw new DomainError('VERSION_CONFLICT', 'Outra versão foi salva ao mesmo tempo. Recarregue antes de tentar novamente.', 409);
+    throw error;
+  }
+}
+
+// New playbook (DRAFT) whose version 1 is an already validated definition.
+export async function createDraftPlaybook(prisma: PrismaClient, auth: Auth, input: { name: string; description?: string }, definitionInput: unknown) {
+  const validation = await validateForWorkspace(prisma, auth.workspaceId, definitionInput);
+  if (!validation.valid || !validation.definition) throw new DomainError('INVALID_AUTOMATION', 'A automação possui erros.', 422, validation.issues);
+  const definition = validation.definition;
+  return prisma.$transaction(async tx => {
+    const playbook = await tx.playbook.create({ data: { workspaceId: auth.workspaceId, name: input.name, description: input.description, versions: { create: { version: 1, definition: json(definition), checksum: checksum(definition), createdById: auth.userId } } }, select: { id: true, name: true } });
+    await audit(tx, { workspaceId: auth.workspaceId, actorId: auth.userId, action: 'playbook.created', targetType: 'Playbook', targetId: playbook.id, changes: { version: 1, via: 'assistant' } });
+    return playbook;
+  });
 }
 
 export const playbookRoutes: FastifyPluginAsync = async app => {
@@ -256,26 +294,8 @@ export const playbookRoutes: FastifyPluginAsync = async app => {
   app.post('/v1/playbooks/:id/versions', { preHandler: [app.requirePermission('playbook.write')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const input = SavePlaybookVersionInput.parse(request.body);
-    const validation = await validateForWorkspace(app.prisma,request.auth.workspaceId,input.definition);
-    if (!validation.valid || !validation.definition) throw new DomainError('INVALID_AUTOMATION', 'A automação possui erros.', 422, validation.issues);
-    try {
-      const version = await retrySerializable(() => app.prisma.$transaction(async tx => {
-        const playbook = await tx.playbook.findFirst({ where: { id, workspaceId: request.auth.workspaceId }, include: { versions: { orderBy: { version: 'desc' }, take: 1 } } });
-        if (!playbook) throw new DomainError('NOT_FOUND', 'Automação não encontrada.', 404);
-        if (playbook.status === 'ARCHIVED') throw new DomainError('PLAYBOOK_ARCHIVED', 'Fluxo arquivado é somente leitura. Desarquive para editar.', 409);
-        const current = playbook.versions[0]?.version ?? 0;
-        if (current !== input.expectedVersion) throw new DomainError('VERSION_CONFLICT', 'Existe uma versão mais recente. Recarregue antes de salvar.', 409, { currentVersion: current });
-        const nextChecksum = checksum(validation.definition);
-        if (playbook.versions[0]?.checksum === nextChecksum) throw new DomainError('UNCHANGED_DEFINITION', 'Não há alterações para salvar.', 409, { currentVersion: current });
-        const created = await tx.playbookVersion.create({ data: { playbookId: id, version: current + 1, definition: json(validation.definition), checksum: nextChecksum, createdById: request.auth.userId } });
-        await audit(tx, { workspaceId: request.auth.workspaceId, actorId: request.auth.userId, action: 'playbook.version_created', targetType: 'Playbook', targetId: id, changes: { version: created.version } });
-        return created;
-      }, { isolationLevel: 'Serializable' }), { attempts: 12, log: request.log, label: 'playbook.version' });
-      return reply.status(201).send(version);
-    } catch (error) {
-      if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002') throw new DomainError('VERSION_CONFLICT', 'Outra versão foi salva ao mesmo tempo. Recarregue antes de tentar novamente.', 409);
-      throw error;
-    }
+    const version = await saveDraftVersion(app.prisma, request.auth, id, input.expectedVersion, input.definition, request.log);
+    return reply.status(201).send(version);
   });
 
   app.post('/v1/playbooks/:id/validate', { preHandler: [app.requirePermission('playbook.write')] }, async request => {
